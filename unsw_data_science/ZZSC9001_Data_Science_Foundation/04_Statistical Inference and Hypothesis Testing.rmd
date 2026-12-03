@@ -341,5 +341,40 @@ p_alt  <- replicate(4000, t.test(rnorm(40, 150, 230), rnorm(40, 0, 230))$p.value
 c(type_I_rate = mean(p_null < .05), power_n40 = mean(p_alt < .05))
 ```
 
+---
+
+## 4.10 Practical Significance, Multiple Testing and Reporting Conclusions
+
+`CLO3`
+
+**Business example.** The owner tests 20 different metrics (sales by hour, by drink, by weekday…) after the promotion and finds "one significant result". Is it real? And is a statistically significant 1-cent gain worth acting on?
+
+**Core theory.**
+
+* **Statistical significance** says the effect is unlikely to be zero. **Practical significance** says it is large enough to matter commercially. Report the effect size and a confidence interval, not only the p-value.
+* **Multiple testing:** with $m$ tests at level $\alpha$, the chance of at least one false positive is $1-(1-\alpha)^m$. Corrections: Bonferroni ($\alpha/m$), Holm, Benjamini–Hochberg (controls false discovery rate).
+* **Reporting:** state the question, estimate, CI, p-value, assumptions, and the business implication.
+
+**Math.**
+
+$$P(\text{at least one false positive})=1-(1-\alpha)^m,\qquad d=\frac{\bar x_1-\bar x_0}{s_p}$$
+
+```{r}
+1 - (1 - 0.05)^20                                    # about 0.64
+
+set.seed(403)
+p <- replicate(20, t.test(rnorm(30), rnorm(30))$p.value)   # 20 tests, all nulls TRUE
+c(raw_significant = sum(p < .05),                     # a false positive survives raw testing
+  bonferroni = sum(p.adjust(p, "bonferroni") < .05),
+  holm       = sum(p.adjust(p, "holm") < .05),
+  BH         = sum(p.adjust(p, "BH") < .05))
+
+# effect size and CI for the promo effect
+g1 <- daily$sales[daily$promo == 1]; g0 <- daily$sales[daily$promo == 0]
+sp <- sqrt(((length(g1)-1)*var(g1) + (length(g0)-1)*var(g0)) / (length(g1)+length(g0)-2))
+c(diff = mean(g1) - mean(g0), cohens_d = (mean(g1) - mean(g0)) / sp)
+t.test(g1, g0)$conf.int
+```
+
 ```{r}
 ```
