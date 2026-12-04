@@ -191,3 +191,31 @@ X <- model.matrix(fit)                             # design matrix
 beta <- solve(t(X) %*% X) %*% t(X) %*% daily$sales # (X'X)^-1 X'y
 round(drop(beta), 3)                               # identical to coef(fit)
 ```
+
+---
+
+## 5.6 Coefficient Interpretation, Uncertainty and Model Fit
+
+`CLO3, CLO5`
+
+**Business example.** Presenting the regression to the owner: what does each coefficient mean in dollars, how sure are we, and how much of the sales variation is explained?
+
+**Core theory.**
+
+* **Slope** $\beta_j$: expected change in $y$ for a one-unit increase in $x_j$, other predictors fixed. A **dummy** coefficient is the average difference between the group and the baseline.
+* **Standard error, $t$ and p-value** test $H_0:\beta_j=0$; the **confidence interval** is $b_j\pm t^*\,\text{SE}(b_j)$.
+* **$R^2$** is the share of variation explained; **adjusted $R^2$** penalises extra predictors. A high $R^2$ does not imply causation or a correct model.
+* The **overall $F$-test** checks whether any predictor matters.
+
+**Math.**
+
+$$R^2=1-\frac{\text{SSE}}{\text{SST}}=1-\frac{\sum(y_i-\hat y_i)^2}{\sum(y_i-\bar y)^2},\qquad R^2_{adj}=1-\frac{\text{SSE}/(n-p-1)}{\text{SST}/(n-1)}$$
+
+```{r}
+s <- summary(fit)
+s
+round(confint(fit), 2)
+
+sse <- sum(resid(fit)^2); sst <- sum((daily$sales - mean(daily$sales))^2)
+c(R2 = 1 - sse / sst, R2_R = s$r.squared, adj = s$adj.r.squared)
+```
