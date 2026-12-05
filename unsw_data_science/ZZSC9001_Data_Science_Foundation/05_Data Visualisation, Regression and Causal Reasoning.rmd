@@ -219,3 +219,37 @@ round(confint(fit), 2)
 sse <- sum(resid(fit)^2); sst <- sum((daily$sales - mean(daily$sales))^2)
 c(R2 = 1 - sse / sst, R2_R = s$r.squared, adj = s$adj.r.squared)
 ```
+
+Reading: "Holding promotion, weekend and temperature fixed, each extra dollar of ad spend is associated with about 1.8 extra dollars of sales (95% CI roughly 1.6 to 2.1, which contains the true value 2). Promotion days average about 158 dollars more than non-promotion days. The temperature coefficient is imprecise: its interval runs from about 0 to 14 and contains the true value 12."
+
+---
+
+## 5.7 Residual Diagnostics and Prediction Intervals
+
+`CLO5`
+
+**Business example.** Before the owner trusts the model, check whether it is systematically wrong somewhere. Then forecast tomorrow: a Saturday promo day, 200 dollars of ads, 20°C. Give a range, not just a number.
+
+**Core theory.** Assumptions (LINE): **L**inearity, **I**ndependent errors, **N**ormal errors, **E**qual variance. Check with residual plots:
+
+| Plot | Pattern that signals a problem |
+|---|---|
+| Residuals vs fitted | curve (non-linearity), funnel (non-constant variance) |
+| Normal Q-Q | points leaving the line (non-normal) |
+| Residuals vs time | runs or cycles (dependence) |
+
+A **confidence interval** is for the *mean* response at given $x$. A **prediction interval** is for a *single new observation* and is always wider because it adds the noise $\sigma^2$.
+
+**Math.**
+
+$$\hat y_0\pm t^*\,s\sqrt{1+\mathbf x_0^\top(X^\top X)^{-1}\mathbf x_0}\quad(\text{prediction}),\qquad \hat y_0\pm t^*\,s\sqrt{\mathbf x_0^\top(X^\top X)^{-1}\mathbf x_0}\quad(\text{mean})$$
+
+```{r}
+op <- par(mfrow = c(2, 2)); plot(fit); par(op)
+
+new <- data.frame(ad_spend = 200, promo = 1, weekend = 1, temp = 20)
+predict(fit, new, interval = "confidence")         # range for the average such day
+predict(fit, new, interval = "prediction")         # range for one such day (wider)
+
+shapiro.test(resid(fit))$p.value                   # large p: no evidence against normality
+```
