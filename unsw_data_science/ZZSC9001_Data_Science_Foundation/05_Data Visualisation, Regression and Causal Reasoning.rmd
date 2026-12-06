@@ -253,3 +253,40 @@ predict(fit, new, interval = "prediction")         # range for one such day (wid
 
 shapiro.test(resid(fit))$p.value                   # large p: no evidence against normality
 ```
+
+---
+
+## 5.8 Confounding, Selection Effects and Reverse Causality
+
+`CLO5`
+
+**Business example.** The owner buys more ads on days they *expect* to be busy (a holiday, a market day). Naive regression credits the ads with sales that foot traffic would have produced anyway. The true effect of ads is 1 dollar of sales per dollar of ads.
+
+**Core theory.**
+
+* **Confounder:** a variable that affects both the "treatment" ($x$) and the outcome ($y$) and so distorts their relationship.
+* **Selection effect:** units that receive the treatment differ from those that do not for reasons related to the outcome.
+* **Reverse causality:** the outcome influences the supposed cause (the owner adds ads *after* a slump).
+* Adjustment can remove bias from a **measured** confounder. It cannot fix unmeasured ones.
+
+**Math.** If $y=\beta x+\gamma z+\varepsilon$ and $z$ is related to $x$, the slope from regressing $y$ on $x$ alone is
+
+$$\hat\beta_{\text{naive}}\;\to\;\beta+\gamma\,\frac{\text{Cov}(x,z)}{\text{Var}(x)}$$
+
+```{r}
+set.seed(58)
+n <- 2000
+traffic <- rnorm(n)                                   # confounder: expected foot traffic
+ads     <- 2 * traffic + rnorm(n)                     # owner advertises when busy
+sales   <- 1 * ads + 4 * traffic + rnorm(n)           # true ad effect = 1
+
+c(naive      = unname(coef(lm(sales ~ ads))["ads"]),            # biased upward
+  adjusted   = unname(coef(lm(sales ~ ads + traffic))["ads"]))  # near 1
+# predicted naive bias: 1 + 4 * Cov(ads, traffic)/Var(ads) = 1 + 4*2/5 = 2.6
+
+# reverse causality: owner raises ads AFTER a sales slump
+slump <- rnorm(n)
+sales2 <- slump                                       # ads have no effect at all
+ads2   <- -0.8 * slump + rnorm(n, 0, .5)              # ads react to slump
+coef(lm(sales2 ~ ads2))["ads2"]                       # negative: "ads hurt sales"?
+```
