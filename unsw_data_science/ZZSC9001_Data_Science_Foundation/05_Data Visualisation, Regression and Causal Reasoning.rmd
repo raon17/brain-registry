@@ -290,3 +290,96 @@ sales2 <- slump                                       # ads have no effect at al
 ads2   <- -0.8 * slump + rnorm(n, 0, .5)              # ads react to slump
 coef(lm(sales2 ~ ads2))["ads2"]                       # negative: "ads hurt sales"?
 ```
+
+---
+
+## 5.9 Randomised Experiments, Observational Studies and Causal Claims
+
+`CLO5`
+
+**Business example.** Does the promotion cause higher sales? Compare two ways to answer it: (a) the owner picks promo days, usually quiet ones; (b) a coin flip decides each day's promo.
+
+**Core theory.**
+
+* **Potential outcomes:** each day has sales with promo $Y(1)$ and without $Y(0)$. Only one is ever observed. The causal effect is $Y(1)-Y(0)$.
+* **Randomisation** makes the promo and no-promo groups comparable on average in *everything*, measured or not. So the simple difference in means estimates the **average treatment effect (ATE)**.
+* **Observational** data need strong assumptions (no unmeasured confounding) before a causal claim is credible. Wording: "associated with" versus "causes".
+
+**Math.**
+
+$$\text{ATE}=E[Y(1)-Y(0)],\qquad \widehat{\text{ATE}}=\bar y_{\text{treated}}-\bar y_{\text{control}}$$
+
+```{r}
+set.seed(59)
+N <- 400
+base   <- rnorm(N, 1500, 150)                        # underlying demand that day
+effect <- 100                                        # TRUE promo effect
+
+# (a) observational: owner promotes quiet days
+promo_obs <- as.integer(base < 1500)
+y_obs <- base + effect * promo_obs + rnorm(N, 0, 50)
+# (b) randomised
+promo_rnd <- rbinom(N, 1, 0.5)
+y_rnd <- base + effect * promo_rnd + rnorm(N, 0, 50)
+
+est <- function(y, d) mean(y[d == 1]) - mean(y[d == 0])
+c(truth = effect,
+  observational = est(y_obs, promo_obs),             # badly biased (can even be negative)
+  randomised    = est(y_rnd, promo_rnd))             # close to 100
+t.test(y_rnd[promo_rnd == 1], y_rnd[promo_rnd == 0])$conf.int
+```
+
+In (a) promo days are quiet days, so the comparison mixes "promo" with "low demand". In (b) the coin flip breaks that link.
+
+---
+
+## 5.10 Econometric Interpretation, Introductory Forecasting and Business Reporting
+
+`CLO5`
+
+**Business example.** Two final tasks: (1) the owner asks for the **percentage** sales response to a **percentage** change in ad spend (an elasticity); (2) forecast the next 7 days of sales; (3) write it up.
+
+**Core theory.**
+
+* **Log-log model:** the slope is an **elasticity**. A 1% rise in $x$ goes with a $\beta_1$% change in $y$.
+* **Log-level model:** $\log y$ on $x$: one-unit rise in $x$ goes with about $100\beta_1$% change in $y$.
+* **Forecasting:** extend a pattern forward. Naive (repeat last value), moving average, trend regression, and **Holt–Winters** (level + trend + seasonality, here weekly with period 7). Always evaluate on held-out recent data.
+* **Accuracy:** RMSE and MAE (smaller is better).
+* **Business report:** question, data, method in one line, finding with uncertainty, caveat on causality, recommendation.
+
+**Math.**
+
+$$\log y=\beta_0+\beta_1\log x+\varepsilon\;\Rightarrow\;\beta_1=\frac{\%\Delta y}{\%\Delta x},\qquad \text{RMSE}=\sqrt{\frac1m\sum_{t=1}^m(y_t-\hat y_t)^2}$$
+
+```{r}
+# (1) elasticity
+el <- lm(log(sales) ~ log(ad_spend) + promo + weekend, data = daily)
+round(coef(el), 3)                                    # log(ad_spend) coefficient = elasticity
+
+# (2) forecast: hold out the last 14 days
+train <- daily[1:(n_days - 14), ]; test <- daily[(n_days - 13):n_days, ]
+ts_tr <- ts(train$sales, frequency = 7)
+
+hw <- HoltWinters(ts_tr)                              # level + trend + weekly season
+fc_hw <- as.numeric(predict(hw, n.ahead = 14))
+fc_naive <- rep(tail(train$sales, 1), 14)
+fc_mean  <- rep(mean(tail(train$sales, 7)), 14)       # 7-day average
+
+rmse <- function(a, f) sqrt(mean((a - f)^2))
+c(naive = rmse(test$sales, fc_naive),
+  mean7 = rmse(test$sales, fc_mean),
+  holt_winters = rmse(test$sales, fc_hw))
+
+plot(daily$date, daily$sales, type = "l", col = "grey60", xlab = "", ylab = "Sales ($)")
+lines(test$date, fc_hw, col = "red", lwd = 2)
+legend("topleft", c("Actual", "Holt-Winters forecast"), col = c("grey60", "red"), lty = 1, bty = "n")
+```
+
+Forecast errors are similar across methods because this series has no strong trend and the day-to-day noise (SD about 135 dollars) sets a floor on accuracy.
+
+**Business report (written from the output above).** "A 10% increase in ad spend is associated with roughly `r round(10 * coef(el)["log(ad_spend)"], 1)`% higher daily sales, holding promotion and weekend fixed. Because ad spend was not randomised, this is an association; see 5.8–5.9. Forecast accuracy on the last two weeks is reported above. Recommendation: run a randomised ad-budget test before changing the budget."
+
+---
+
+```{r}
+```
