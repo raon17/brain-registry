@@ -1,0 +1,97 @@
+```{r}
+knitr::opts_chunk$set(
+  echo = TRUE,
+  message = FALSE,
+  warning = FALSE
+)
+
+library(ggplot2)
+library(tidyr)
+```
+
+```{r}
+R.version.string
+
+pkgs <- c("ggplot2", "tidyr")
+data.frame(package = pkgs, installed = pkgs %in% rownames(installed.packages()))
+# If any shows FALSE, run: install.packages(c("ggplot2", "tidyr"))
+
+scores <- c(62, 75, 81, 68, 90)
+mean(scores)
+summary(mtcars$mpg)                     # a built-in data set, available in every R installation
+```
+
+# Week 1: Probability and Randomness
+
+## Probability rules: addition, multiplication, complement
+
+**Real-life scenario.** You manage a café and must decide how many staff to roster. Each customer may buy a coffee, a pastry, both, or neither. From the till records you know roughly what share buy each item, and you want to answer compound questions: what share buy *something*, and how much pastry demand follows from coffee traffic?
+
+**Core theory.** Probability rules let you build answers to complicated questions out of simple probabilities you already know. The **addition rule** answers "A *or* B": add the two shares, then subtract the customers who bought both, otherwise you count them twice. The **multiplication rule** answers "A *and* B": the share who buy both equals the share who buy coffee times the share of *coffee buyers* who also take a pastry. The **complement rule** answers "at least one" questions the easy way: work out the chance of *nothing* and subtract from 1. Use them whenever a question can be split into simpler pieces.
+
+**Math.**
+
+$$P(A \cup B) = P(A) + P(B) - P(A \cap B)$$
+$$P(A \cap B) = P(A)\,P(B \mid A)$$
+$$P(A^c) = 1 - P(A)$$
+
+- $A$: "customer buys a coffee". $P(A)=0.60$ means 60% of customers buy coffee.
+- $B$: "customer buys a pastry". $P(B)=0.40$.
+- $A \cap B$: buys both coffee and pastry (25% of customers).
+- $A \cup B$: buys at least one of the two. This is the share who actually generate revenue.
+- $P(B \mid A)$: among coffee buyers only, the share who also buy a pastry. This is the number you use to forecast pastry orders from coffee orders.
+- $A^c$: "does not buy coffee".
+
+**Code.** We simulate 20,000 customers from the café's four order combinations, then recover each probability from the data with `table`, `prop.table` and logical means rather than by plugging into the formulas.
+
+```{r}
+set.seed(1)
+n <- 20000
+combo <- sample(c("both", "coffee only", "pastry only", "neither"), n,
+                replace = TRUE, prob = c(0.25, 0.35, 0.15, 0.25))
+orders <- data.frame(coffee = combo %in% c("both", "coffee only"),
+                     pastry = combo %in% c("both", "pastry only"))
+
+# Joint and marginal probabilities straight from the data
+addmargins(prop.table(table(coffee = orders$coffee, pastry = orders$pastry)))
+
+# Addition rule question: share buying at least one item
+mean(orders$coffee | orders$pastry)
+
+# Complement: share buying nothing
+mean(!(orders$coffee | orders$pastry))
+
+# Multiplication rule: pastry demand among coffee buyers
+mean(orders$pastry[orders$coffee])
+
+# Complement in action: P(at least one pastry among the next 3 customers)
+pbinom(0, size = 3, prob = 0.40, lower.tail = FALSE)
+mean(replicate(10000, any(rbinom(3, 1, 0.40) == 1)))    # check by simulation
+```
+
+**Reading the output.** The margins of the table show about 60% buy coffee and 40% buy pastry, and the TRUE/TRUE cell shows about 25% buy both. About 75% of customers buy at least one item, so one in four walks away with nothing (the complement, 0.75 + 0.25 = 1). Among coffee buyers, about 42% also buy a pastry, slightly above the 40% overall rate: coffee buyers are a little more likely to add a pastry, so pastry stock should be planned from coffee traffic. For the next three customers there is about a 78% chance at least one pastry sells, computed as $1-0.6^3$ by `pbinom` and confirmed by simulation.
+
+> **Footnote: remember.** "Or" = add, then subtract the overlap. "And" = multiply using a conditional. "At least one" = $1-P(\text{none})$.
+
+## Conditional probability, Bayes' theorem, independence
+
+**Real-life scenario.** You build a spam filter. Twenty percent of incoming email is spam. The word "free" appears in 60% of spam but only 5% of legitimate email. An email arrives containing "free": how likely is it to be spam? Separately, does the day of the week the email arrives tell you anything about whether it is spam?
+
+**Core theory.** A **conditional probability** is a probability recalculated after restricting attention to the cases where some information is known to be true ("among emails containing *free*, how many are spam?"). **Bayes' theorem** flips the direction: you know how often spam contains "free" (evidence given cause), but what you need is how often a "free" email is spam (cause given evidence). The answer depends heavily on the **base rate**: if spam were rare, most "free" emails would still be legitimate. **Independence** means learning one fact changes nothing about the other, such as the weekday and spam status. Bayes underlies spam filters, medical test interpretation and the naïve Bayes classifier in Week 5.
+
+**Math.**
+
+$$P(A\mid B)=\frac{P(B\mid A)\,P(A)}{P(B\mid A)P(A)+P(B\mid A^c)P(A^c)}$$
+$$A,B \text{ independent} \iff P(A\cap B)=P(A)P(B) \iff P(A\mid B)=P(A)$$
+
+- $A$: "the email is spam"; $P(A)=0.20$ is the **prior** (base rate before reading the email).
+- $B$: "the email contains the word *free*".
+- $P(B\mid A)=0.60$: the **likelihood**, how often spam contains "free".
+- $P(B\mid A^c)=0.05$: how often legitimate email contains "free" (false-alarm rate).
+- Denominator: the overall share of emails containing "free", from spam and legitimate mail together.
+- $P(A\mid B)$: the **posterior**, the probability of spam once "free" is seen. This is what the filter reports.
+
+**Code.** Simulate 100,000 emails and let `prop.table` compute the conditional probabilities from the data. Then use `chisq.test` to check which variables are independent of spam status.
+
+```{r}
+```

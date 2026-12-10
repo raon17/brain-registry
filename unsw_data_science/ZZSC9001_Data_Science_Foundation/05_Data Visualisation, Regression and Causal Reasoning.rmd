@@ -64,9 +64,9 @@ Measurement quality: **validity** (does it measure the right thing?), **reliabil
 
 ```{r}
 str(daily)
-print
+print("-------")
 sapply(daily, class)
-
+print("-------")
 satisfaction <- factor(c("poor", "good", "ok", "good"), levels = c("poor", "ok", "good"), ordered = TRUE)   # ordinal
 satisfaction; satisfaction < "good"
 colSums(is.na(daily))                                # completeness
@@ -97,7 +97,7 @@ Good charts: labelled axes with units, a zero baseline for bars, no dual-axis tr
 $$\hat f(x)=\frac{\#\{x_i\in\text{bin}\}}{n\,h}$$
 
 ```{r}
-ggplot(daily, aes(sales)) + geom_histogram(bins = 25, fill = "grey70", colour = "white") +
+ggplot(daily, aes(sales)) + geom_histogram(bins = 25, fill = "black", colour = "grey30") +
   labs(title = "Distribution of daily sales", x = "Sales ($)", y = "Days")
 
 ggplot(daily, aes(factor(promo, labels = c("No promo", "Promo")), sales)) +
@@ -132,9 +132,14 @@ cor(daily$ad_spend, daily$sales)
 # Anscombe's quartet is built into R
 sapply(1:4, function(i) cor(anscombe[[paste0("x", i)]], anscombe[[paste0("y", i)]]))
 op <- par(mfrow = c(2, 2), mar = c(4, 4, 2, 1))
-for (i in 1:4) plot(anscombe[[paste0("x", i)]], anscombe[[paste0("y", i)]],
-                    pch = 19, xlab = paste0("x", i), ylab = paste0("y", i),
-                    main = paste("Dataset", i), xlim = c(3, 20), ylim = c(3, 13))
+for (i in 1:4) {
+    plot(anscombe[[paste0("x", i)]], anscombe[[paste0("y", i)]],
+            pch = 19, 
+            xlab = paste0("x", i), 
+            ylab = paste0("y", i),
+            main = paste("Dataset", i), 
+            xlim = c(3, 20), 
+            ylim = c(3, 13))}
 par(op)
 ```
 
