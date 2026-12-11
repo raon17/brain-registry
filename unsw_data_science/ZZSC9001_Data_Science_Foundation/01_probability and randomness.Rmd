@@ -93,5 +93,47 @@ $$A,B \text{ independent} \iff P(A\cap B)=P(A)P(B) \iff P(A\mid B)=P(A)$$
 
 **Code.** Simulate 100,000 emails and let `prop.table` compute the conditional probabilities from the data. Then use `chisq.test` to check which variables are independent of spam status.
 
+**Reading the output.** The margins of the table show about 60% buy coffee and 40% buy pastry, and the TRUE/TRUE cell shows about 25% buy both. About 75% of customers buy at least one item, so one in four walks away with nothing (the complement, 0.75 + 0.25 = 1). Among coffee buyers, about 42% also buy a pastry, slightly above the 40% overall rate: coffee buyers are a little more likely to add a pastry, so pastry stock should be planned from coffee traffic. For the next three customers there is about a 78% chance at least one pastry sells, computed as $1-0.6^3$ by `pbinom` and confirmed by simulation.
+
+> **Footnote: remember.** "Or" = add, then subtract the overlap. "And" = multiply using a conditional. "At least one" = $1-P(\text{none})$.
+
+## Conditional probability, Bayes' theorem, independence
+
+**Real-life scenario.** You build a spam filter. Twenty percent of incoming email is spam. The word "free" appears in 60% of spam but only 5% of legitimate email. An email arrives containing "free": how likely is it to be spam? Separately, does the day of the week the email arrives tell you anything about whether it is spam?
+
+**Core theory.** A **conditional probability** is a probability recalculated after restricting attention to the cases where some information is known to be true ("among emails containing *free*, how many are spam?"). **Bayes' theorem** flips the direction: you know how often spam contains "free" (evidence given cause), but what you need is how often a "free" email is spam (cause given evidence). The answer depends heavily on the **base rate**: if spam were rare, most "free" emails would still be legitimate. **Independence** means learning one fact changes nothing about the other, such as the weekday and spam status. Bayes underlies spam filters, medical test interpretation and the naïve Bayes classifier in Week 5.
+
+**Math.**
+
+$$P(A\mid B)=\frac{P(B\mid A)\,P(A)}{P(B\mid A)P(A)+P(B\mid A^c)P(A^c)}$$
+$$A,B \text{ independent} \iff P(A\cap B)=P(A)P(B) \iff P(A\mid B)=P(A)$$
+
+- $A$: "the email is spam"; $P(A)=0.20$ is the **prior** (base rate before reading the email).
+- $B$: "the email contains the word *free*".
+- $P(B\mid A)=0.60$: the **likelihood**, how often spam contains "free".
+- $P(B\mid A^c)=0.05$: how often legitimate email contains "free" (false-alarm rate).
+- Denominator: the overall share of emails containing "free", from spam and legitimate mail together.
+- $P(A\mid B)$: the **posterior**, the probability of spam once "free" is seen. This is what the filter reports.
+
+**Code.** Simulate 100,000 emails and let `prop.table` compute the conditional probabilities from the data. Then use `chisq.test` to check which variables are independent of spam status.
+
+```{r}
+set.seed(2)
+n <- 1e5
+spam    <- rbinom(n, 1, 0.20)
+free    <- rbinom(n, 1, ifelse(spam == 1, 0.60, 0.05))
+weekday <- rbinom(n, 1, 0.70)          # generated without reference to spam
+emails <- data.frame(spam    = factor(spam,    labels = c("legit", "spam")),
+                     free    = factor(free,    labels = c("no", "yes")),
+                     weekday = factor(weekday, labels = c("weekend", "weekday")))
+
+tab <- table(free = emails$free, spam = emails$spam)
+prop.table(tab, margin = 1)   # rows: P(spam | free status)  <- what the filter needs
+prop.table(tab, margin = 2)   # columns: P(free status | spam) <- what we were told
+
+chisq.test(table(emails$spam, emails$free))$p.value      # spam vs "free"
+chisq.test(table(emails$spam, emails$weekday))$p.value   # spam vs weekday
+```
+
 ```{r}
 ```
