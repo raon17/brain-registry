@@ -47,10 +47,8 @@ $$P(A^c) = 1 - P(A)$$
 ```{r}
 set.seed(1)
 n <- 20000
-combo <- sample(c("both", "coffee only", "pastry only", "neither"), n,
-                replace = TRUE, prob = c(0.25, 0.35, 0.15, 0.25))
-orders <- data.frame(coffee = combo %in% c("both", "coffee only"),
-                     pastry = combo %in% c("both", "pastry only"))
+combo <- sample(c("both", "coffee only", "pastry only", "neither"), n,replace = TRUE, prob = c(0.25, 0.35, 0.15, 0.25))
+orders <- data.frame(coffee = combo %in% c("both", "coffee only"),pastry = combo %in% c("both", "pastry only"))
 
 # Joint and marginal probabilities straight from the data
 addmargins(prop.table(table(coffee = orders$coffee, pastry = orders$pastry)))
@@ -93,30 +91,6 @@ $$A,B \text{ independent} \iff P(A\cap B)=P(A)P(B) \iff P(A\mid B)=P(A)$$
 
 **Code.** Simulate 100,000 emails and let `prop.table` compute the conditional probabilities from the data. Then use `chisq.test` to check which variables are independent of spam status.
 
-**Reading the output.** The margins of the table show about 60% buy coffee and 40% buy pastry, and the TRUE/TRUE cell shows about 25% buy both. About 75% of customers buy at least one item, so one in four walks away with nothing (the complement, 0.75 + 0.25 = 1). Among coffee buyers, about 42% also buy a pastry, slightly above the 40% overall rate: coffee buyers are a little more likely to add a pastry, so pastry stock should be planned from coffee traffic. For the next three customers there is about a 78% chance at least one pastry sells, computed as $1-0.6^3$ by `pbinom` and confirmed by simulation.
-
-> **Footnote: remember.** "Or" = add, then subtract the overlap. "And" = multiply using a conditional. "At least one" = $1-P(\text{none})$.
-
-## Conditional probability, Bayes' theorem, independence
-
-**Real-life scenario.** You build a spam filter. Twenty percent of incoming email is spam. The word "free" appears in 60% of spam but only 5% of legitimate email. An email arrives containing "free": how likely is it to be spam? Separately, does the day of the week the email arrives tell you anything about whether it is spam?
-
-**Core theory.** A **conditional probability** is a probability recalculated after restricting attention to the cases where some information is known to be true ("among emails containing *free*, how many are spam?"). **Bayes' theorem** flips the direction: you know how often spam contains "free" (evidence given cause), but what you need is how often a "free" email is spam (cause given evidence). The answer depends heavily on the **base rate**: if spam were rare, most "free" emails would still be legitimate. **Independence** means learning one fact changes nothing about the other, such as the weekday and spam status. Bayes underlies spam filters, medical test interpretation and the naïve Bayes classifier in Week 5.
-
-**Math.**
-
-$$P(A\mid B)=\frac{P(B\mid A)\,P(A)}{P(B\mid A)P(A)+P(B\mid A^c)P(A^c)}$$
-$$A,B \text{ independent} \iff P(A\cap B)=P(A)P(B) \iff P(A\mid B)=P(A)$$
-
-- $A$: "the email is spam"; $P(A)=0.20$ is the **prior** (base rate before reading the email).
-- $B$: "the email contains the word *free*".
-- $P(B\mid A)=0.60$: the **likelihood**, how often spam contains "free".
-- $P(B\mid A^c)=0.05$: how often legitimate email contains "free" (false-alarm rate).
-- Denominator: the overall share of emails containing "free", from spam and legitimate mail together.
-- $P(A\mid B)$: the **posterior**, the probability of spam once "free" is seen. This is what the filter reports.
-
-**Code.** Simulate 100,000 emails and let `prop.table` compute the conditional probabilities from the data. Then use `chisq.test` to check which variables are independent of spam status.
-
 ```{r}
 set.seed(2)
 n <- 1e5
@@ -133,6 +107,49 @@ prop.table(tab, margin = 2)   # columns: P(free status | spam) <- what we were t
 
 chisq.test(table(emails$spam, emails$free))$p.value      # spam vs "free"
 chisq.test(table(emails$spam, emails$weekday))$p.value   # spam vs weekday
+```
+
+**Reading the output.** In the row-wise table, about 75% of emails containing "free" are spam, even though only 60% of spam contains "free": the two directions are different numbers, and the 20% base rate pulls the answer. Compare with the column-wise table, which returns the 60% and 5% we put in. The first test gives a p-value near 0, so "free" and spam are **dependent**: seeing the word changes the odds. The second p-value is large, so weekday carries no information about spam, which is what independence looks like in data.
+
+> **Footnote: remember.** Posterior $\propto$ likelihood $\times$ prior. $P(A\mid B)\neq P(B\mid A)$. Independent means the condition changes nothing.
+
+## Discrete vs continuous random variables
+
+**Real-life scenario.** A call centre records two things: how many calls arrive in each hour (a count) and how long each call lasts (a measurement). Managers ask "what is the chance of exactly 10 calls in an hour?" and "what is the chance a call lasts between 3 and 6 minutes?" These need two different kinds of probability description.
+
+**Core theory.** A **random variable** turns an uncertain outcome into a number. A **discrete** variable takes countable values (0, 1, 2 calls), so you can ask for the probability of each exact value, listed in a **probability mass function (pmf)**. A **continuous** variable can take any value in a range (4.372 minutes), so the chance of any exact value is zero; instead you ask for the probability of a *range*, which is an area under a **probability density function (pdf)**. The **cumulative distribution function (cdf)** gives $P(X\le x)$ and works for both. Choosing between counting-style and measuring-style tools starts here.
+
+**Math.**
+
+$$\text{Discrete: } p(x)=P(X=x),\quad \sum_x p(x)=1$$
+$$\text{Continuous: } P(a\le X\le b)=\int_a^b f(x)\,dx,\quad F(x)=P(X\le x)$$
+
+- $X$ (discrete): calls arriving in an hour; $p(10)$ is the probability of exactly 10 calls.
+- $X$ (continuous): the duration of a call in minutes.
+- $f(x)$: the density of call durations. A value like $f(5)=0.07$ is not a probability; it is how crowded durations are near 5 minutes.
+- $a=3,\ b=6$: the "3 to 6 minute" window; the integral is the area under the density curve between them.
+- $F(6)-F(3)$: the same window answered with the cdf.
+
+**Code.** Simulate a month of data and compare the empirical answers (`mean`, `ecdf`) with the exact ones (`dpois`, `pexp`).
+
+```{r}
+set.seed(3)
+calls <- rpois(720, lambda = 10)          # 720 hours: calls per hour (discrete)
+dur   <- rexp(5000, rate = 1/5)           # 5000 calls: minutes per call (continuous)
+
+c(empirical = mean(calls == 10), exact = dpois(10, 10))   # P(exactly 10 calls)
+
+Fhat <- ecdf(dur)                                          # empirical cdf
+c(empirical = Fhat(6) - Fhat(3), exact = pexp(6, 1/5) - pexp(3, 1/5))
+
+mean(dur == 5)                                             # P(duration is exactly 5.0000...)
+
+ggplot(data.frame(calls), aes(calls)) + geom_bar() +
+  labs(title = "Discrete: calls per hour (bars are probabilities)", x = "calls in the hour")
+ggplot(data.frame(dur), aes(dur)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 40, fill = "grey80", colour = "white") +
+  geom_density(colour = "red") +
+  labs(title = "Continuous: call duration (areas are probabilities)", x = "minutes")
 ```
 
 ```{r}
