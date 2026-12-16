@@ -47,10 +47,10 @@ $$P(A^c) = 1 - P(A)$$
 ```{r}
 set.seed(1)
 n <- 20000
-combo <- sample(c("both", "coffee only", "pastry only", "neither"), n,replace = TRUE, prob = c(0.25, 0.35, 0.15, 0.25))
-orders <- data.frame(coffee = combo %in% c("both", "coffee only"),pastry = combo %in% c("both", "pastry only"))
-
-# Joint and marginal probabilities straight from the data
+combo <- sample(c("both", "coffee only", "pastry only", "neither"), n , replace = TRUE, prob = c(0.25, 0.35, 0.15, 0.25)) #sample(from a vector of four possible outcomes, how many times, with replacement, with specified probabilities)
+head(combo, 10)
+print("---------------------------------------------")
+orders <- data.frame(coffee = combo %in% c("both", "coffee only"), pastry = combo %in% c("both", "pastry only"))
 addmargins(prop.table(table(coffee = orders$coffee, pastry = orders$pastry)))
 
 # Addition rule question: share buying at least one item
@@ -150,6 +150,47 @@ ggplot(data.frame(dur), aes(dur)) +
   geom_histogram(aes(y = after_stat(density)), bins = 40, fill = "grey80", colour = "white") +
   geom_density(colour = "red") +
   labs(title = "Continuous: call duration (areas are probabilities)", x = "minutes")
+```
+
+**Reading the output.** The exact chance of exactly 10 calls in an hour is 12.5% (`dpois`); this month of 720 hours gave about 14%, a reminder that a modest sample only approximates the exact value. About 24-25% of calls last between 3 and 6 minutes (empirical 23.6%, exact 24.8%): the area between those points under the curve. `mean(dur == 5)` is exactly 0: with continuous measurements no call lasts precisely 5.000... minutes, which is why we always talk about ranges. The first plot has separate bars you can read as probabilities; the second is a smooth density where only areas, not heights, are probabilities.
+
+> **Footnote: remember.** Discrete: probability of each value (pmf, sums to 1). Continuous: probability of a range (area under pdf, single points have probability 0).
+
+## Expectation and variance
+
+**Real-life scenario.** An insurer sells phone-damage policies. In a year, 90% of customers claim nothing, 7% claim 500 dollars and 3% claim 2,000 dollars. What premium covers the average claim, and how risky is a book of 1,000 customers?
+
+**Core theory.** The **expectation** is the long-run average outcome: weight each possible claim by how likely it is. It is the break-even premium. The **variance** measures how far actual outcomes swing around that average; its square root, the standard deviation, is in the same units (dollars). Two customers can have the same expected claim but very different risk. Expectation is **linear**: if costs scale and shift (claims plus a fixed admin fee), the average scales and shifts the same way, whereas variance scales by the *square* of the multiplier and ignores the shift. Insurers, investors and project planners all use these two numbers.
+
+**Math.**
+
+$$E[X]=\sum_x x\,p(x),\qquad \mathrm{Var}(X)=E[(X-\mu)^2]=E[X^2]-\mu^2$$
+$$E[aX+b]=aE[X]+b,\qquad \mathrm{Var}(aX+b)=a^2\,\mathrm{Var}(X)$$
+
+- $X$: the claim paid out on one policy (0, 500 or 2000 dollars).
+- $p(x)$: probability of each payout (0.90, 0.07, 0.03).
+- $\mu=E[X]$: the expected claim per policy, the minimum fair premium.
+- $\mathrm{Var}(X)$ and $\sigma$: how unpredictable one policy's claim is.
+- $a=1.2,\ b=10$: the insurer's cost per policy if each claim costs 20% extra to process plus a fixed 10 dollar admin fee.
+
+**Code.** Use `weighted.mean` for the exact expectation, then simulate a portfolio of 1,000 policies with `replicate` to see how the insurer's total risk behaves and how likely a loss is at a 110 dollar premium.
+
+```{r}
+payout <- c(0, 500, 2000); p <- c(0.90, 0.07, 0.03)
+weighted.mean(payout, p)                       # expected claim per policy
+
+set.seed(4)
+claims <- sample(payout, 1e5, replace = TRUE, prob = p)
+c(mean = mean(claims), sd = sd(claims))        # one policy: low mean, huge spread
+
+# Linear transformation: cost = 1.2 * claim + 10
+cost <- 1.2 * claims + 10
+c(mean_cost = mean(cost), var_ratio = var(cost) / var(claims))   # 1.44 = 1.2^2
+
+# A book of 1000 policies, repeated for 5000 simulated years
+totals <- replicate(5000, sum(sample(payout, 1000, replace = TRUE, prob = p)))
+c(mean_total = mean(totals), sd_total = sd(totals), sd_per_policy = sd(totals) / 1000)
+mean(totals > 1000 * 110)                      # P(insurer loses money at a 110 premium)
 ```
 
 ```{r}
